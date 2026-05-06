@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>MAUS CITY: ПОЛИЦИЯ ПРЕСЛЕДУЕТ | ПЕШЕХОДЫ УБЕГАЮТ</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', monospace; }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.85);
+            color: #ffaa44;
+            padding: 10px 18px;
+            border-radius: 8px;
+            z-index: 100;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            font-weight: bold;
+            border-left: 4px solid #ff3300;
+            font-size: 14px;
+        }
+        #money {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.85);
+            padding: 10px 25px;
+            border-radius: 8px;
+            color: #ffcc44;
+            font-size: 26px;
+            font-weight: bold;
+            font-family: monospace;
+            pointer-events: none;
+            border-bottom: 2px solid gold;
+        }
+        #stats {
+            position: absolute;
+            top: 90px;
+            right: 20px;
+            background: rgba(0,0,0,0.85);
+            padding: 8px 15px;
+            border-radius: 8px;
+            color: #ff8888;
+            font-size: 14px;
+            font-family: monospace;
+            pointer-events: none;
+            text-align: right;
+        }
+        #wanted {
+            position: absolute;
+            top: 140px;
+            right: 20px;
+            background: rgba(0,0,0,0.9);
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: #ff4444;
+            font-size: 20px;
+            font-weight: bold;
+            font-family: monospace;
+            pointer-events: none;
+            text-align: center;
+            border: 1px solid #ff0000;
+            letter-spacing: 3px;
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            color: #bbbbbb;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            z-index: 100;
+            pointer-events: none;
+        }
+        #message {
+            position: absolute;
+            bottom: 25%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.9);
+            color: #ff6666;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-size: 16px;
+            white-space: nowrap;
+            pointer-events: none;
+            transition: 0.3s;
+            opacity: 0;
+            z-index: 200;
+            font-weight: bold;
+            border: 1px solid red;
+        }
+        .blood-effect {
+            position: fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 60%, rgba(120,0,0,0.4) 100%);
+            z-index: 50;
+            opacity: 0;
+            transition: 0.1s;
+        }
+        .siren {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            font-size: 40px;
+            z-index: 150;
+            pointer-events: none;
+            animation: blink 0.3s infinite;
+            display: none;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; text-shadow: 0 0 10px red; }
+            50% { opacity: 0.5; text-shadow: 0 0 20px blue; }
+        }
+        </style>
+</head>
+<body>
+    <div class="blood-effect" id="bloodOverlay"></div>
+    <div class="siren" id="siren">🚨 ПОЛИЦИЯ 🚨</div>
+    <div id="hud">
+        🚔 MAUS CITY | 👮‍♂️ ПОЛИЦИЯ ПРЕСЛЕДУЕТ | 🏃 ПЕШЕХОДЫ УБЕГАЮТ
+    </div>
+    <div id="money">
+        💵 $<span id="moneyValue">0</span>
+    </div>
+    <div id="stats">
+        👥 СБИТО: <span id="killsCount">0</span>
+    </div>
+    <div id="wanted">
+        ⭐ РОЗЫСК: <span id="wantedLevel">0</span> ⭐
+    </div>
+    <div id="controls">
+        🎮 WASD — ходьба/езда | 🖱️ Мышь — поворот | 🔫 ЛКМ — удар | 🚗 F — сесть/выйти | 🔄 R — рестарт
+    </div>
+    <div id="message">
+        🚗 Нажми F, чтобы сесть в машину!
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- СЦЕНА ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x071a3b);
+        scene.fog = new THREE.FogExp2(0x071a3b, 0.003);
+        
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500);
+        camera.position.set(0, 2.5, 6);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        // --- ОСВЕЩЕНИЕ ---
+        const ambient = new THREE.AmbientLight(0x334455);
+        scene.add(ambient);
+        const sun = new THREE.DirectionalLight(0xffeedd, 1.1);
+        sun.position.set(20, 25, -10);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        scene.add(sun);
+        const backLight = new THREE.PointLight(0x5577aa, 0.4);
+        backLight.position.set(-5, 5, -8);
+        scene.add(backLight);
+        
+        // --- КАРТА ---
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a3a2a, roughness: 0.9 });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMat);
+        ground.rotation.x = -Math.PI/2;
+        ground.position.y = -0.3;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+        const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(12, 400), roadMat);
+        mainRoad.rotation.x = -Math.PI/2;
+        mainRoad.position.y = -0.25;
+        mainRoad.position.z = 0;
+        scene.add(mainRoad);
+        
+        const roadX = new THREE.Mesh(new THREE.PlaneGeometry(400, 12), roadMat);
+        roadX.rotation.x = -Math.PI/2;
+        roadX.position.y = -0.25;
+        roadX.position.x = 0;
+        scene.add(roadX);
+        
+        // Здания
+        const buildingMat = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.5 });
+        for (let i = -90; i <= 90; i+= 14) {
+            for (let j = -70; j <= 70; j+= 12) {
+                if (Math.abs(i) < 15 && Math.abs(j) < 12) continue;
+                const h = 1.8 + Math.random() * 5.5;
+                const building = new THREE.Mesh(new THREE.BoxGeometry(3.2, h, 3.2), buildingMat);
+                building.position.set(i, h/2 - 0.2, j);
+                building.castShadow = true;
+                building.receiveShadow = true;
+                scene.add(building);
+            }
+        }
+        
+        // --- ПЕРСОНАЖ ---
+        const playerGroup = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 32, 32), new THREE.MeshStandardMaterial({ color: 0xaa9977 }));
+        body.position.y = 0;
+        playerGroup.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 32, 32), new THREE.MeshStandardMaterial({ color: 0xccaa88 }));
+        head.position.y = 0.98;
+        playerGroup.add(head);
+        const earMat = new THREE.MeshStandardMaterial({ color: 0x664422 });
+        const leftEar = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.8, 8), earMat);
+        leftEar.position.set(-0.72, 1.42, 0);
+        const rightEar = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.8, 8), earMat);
+        rightEar.position.set(0.72, 1.42, 0);
+        playerGroup.add(leftEar);
+        playerGroup.add(rightEar);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x88aaff });
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), eyeMat);
+        leftEye.position.set(-0.28, 1.12, 0.72);
+        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), eyeMat);
+        rightEye.position.set(0.28, 1.12, 0.72);
+        playerGroup.add(leftEye);
+        playerGroup.add(rightEye);
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 24), pupilMat);
+        leftPupil.position.set(-0.28, 1.09, 0.94);
+        const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 24), pupilMat);
+        rightPupil.position.set(0.28, 1.09, 0.94);
+        playerGroup.add(leftPupil);
+        playerGroup.add(rightPupil);
+        const bandana = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x3377ff }));
+        bandana.position.y = -0.15;
+        playerGroup.add(bandana);
+        
+        playerGroup.castShadow = true;
+        scene.add(playerGroup);
+        
+        // --- МАШИНЫ ---
+        class GenericCar {
+            constructor(x, z, color, isPolice = false) {
+                this.group = new THREE.Group();
+                this.isPolice = isPolice;
+                const bodyCar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 3.0), new THREE.MeshStandardMaterial({ color: color, metalness: 0.6 }));
+                bodyCar.position.y = 0.2;
+                bodyCar.castShadow = true;
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.8), new THREE.MeshStandardMaterial({ color: isPolice ? 0x0000aa : 0x222222 }));
+                roof.position.y = 0.6;
+                this.group.add(bodyCar);
+                this.group.add(roof);
+                
+                if (isPolice) {
+                    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.15, 0.4), new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.5 }));
+                    lightBar.position.y = 0.85;
+                    this.group.add(lightBar);
+                    this.lightBar = lightBar;
+                }
+                
+                this.group.position.set(x, 0.05, z);
+                scene.add(this.group);
+                this.speed = 0;
+                this.angle = 0;
+            }
+            
+            update(dt, playerPos) {
+                if (this.isPolice && playerPos) {
+                    // Полицейская погоня
+                    const toPlayer = new THREE.Vector3().subVectors(playerPos, this.group.position);
+                    const targetAngle = Math.atan2(toPlayer.x, toPlayer.z);
+                    let angleDiff = targetAngle - this.angle;
+                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                    this.angle += angleDiff * dt * 2.8;
+                    
+                    const dist = toPlayer.length();
+                    let targetSpeed = 14;
+                    if (dist < 6) targetSpeed = 7;
+                    if (dist > 18) targetSpeed = 20;
+                    this.speed += (targetSpeed - this.speed) * dt * 2.5;
+                    this.speed = Math.min(Math.max(this.speed, 0), 26);
+                    
+                    if (this.lightBar) {
+                        const blink = Math.sin(Date.now() * 0.02) > 0;
+                        this.lightBar.material.emissiveIntensity = blink ? 1.2 : 0.2;
+                        this.lightBar.material.color.setHex(blink ? 0xff0000 : 0x0000ff);
+                    }
+                }
+                
+                if (Math.abs(this.speed) > 0.01) {
+                    const forward = new THREE.Vector3(0, 0, this.speed * dt).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(Math.sin(this.angle), 0, Math.cos(this.angle))));
+                    this.group.position.add(forward);
+                    this.group.rotation.y = this.angle;
+                    this.group.position.x = Math.min(Math.max(this.group.position.x, -90), 90);
+                    this.group.position.z = Math.min(Math.max(this.group.position.z, -90), 90);
+                }
+            }
+        }
+        
+        let cars = [];
+        let policeCars = [];
+        let wantedLevel = 0;
+        let killsCount = 0;
+        
+        const carColors = [0xcc3333, 0x33cc33, 0x3399ff, 0xffcc33, 0xdd66ff, 0x44aaff];
+        for (let i = 0; i < 30; i++) {
+            let x = (Math.random() - 0.5) * 160;
+            let z = (Math.random() - 0.5) * 140;
+            cars.push(new GenericCar(x, z, carColors[Math.floor(Math.random() * carColors.length)], false));
+        }
+        
+        function addPoliceCar() {
+            if (policeCars.length >= 8) return;
+            let angle = Math.random() * Math.PI * 2;
+            let x = playerGroup.position.x + Math.cos(angle) * 20;
+            let z = playerGroup.position.z + Math.sin(angle) * 20;
+            x = Math.min(Math.max(x, -85), 85);
+            z = Math.min(Math.max(z, -85), 85);
+            const police = new GenericCar(x, z, 0x2266ff, true);
+            policeCars.push(police);
+            cars.push(police);
+        }
+        
+        // --- ПЕШЕХОДЫ С УБЕГАНИЕМ ---
+        class Pedestrian {
+            constructor(x, z) {
+                this.group = new THREE.Group();
+                const pBody = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+                pBody.position.y = 0.3;
+                this.group.add(pBody);
+                const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), new THREE.MeshStandardMaterial({ color: 0xccaa99 }));
+                pHead.position.y = 0.85;
+                this.group.add(pHead);
+                const pEye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                pEye.position.set(-0.15, 0.95, 0.4);
+                this.group.add(pEye);
+                const pEye2 = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                pEye2.position.set(0.15, 0.95, 0.4);
+                this.group.add(pEye2);
+                this.group.position.set(x, 0, z);
+                scene.add(this.group);
+                
+                this.speed = 0;
+                this.runAwayTarget = null;
+                this.health = 1;
+            }
+            
+            update(dt, playerPos) {
+                if (!playerPos) return;
+                const distToPlayer = this.group.position.distanceTo(playerPos);
+                
+                // Если игрок близко - убегаем
+                if (distToPlayer < 12 && wantedLevel > 0) {
+                    // Выбираем случайную точку для убегания
+                    if (!this.runAwayTarget || Math.random() < 0.02) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 15 + Math.random() * 20;
+                        this.runAwayTarget = new THREE.Vector3(
+                            this.group.position.x + Math.cos(angle) * radius,
+                            0,
+                            this.group.position.z + Math.sin(angle) * radius
+                        );
+                        // Ограничиваем картой
+                        this.runAwayTarget.x = Math.min(Math.max(this.runAwayTarget.x, -85), 85);
+                        this.runAwayTarget.z = Math.min(Math.max(this.runAwayTarget.z, -85), 85);
+                    }
+                    
+                    if (this.runAwayTarget) {
+                        const toTarget = new THREE.Vector3().subVectors(this.runAwayTarget, this.group.position);
+                        const targetAngle = Math.atan2(toTarget.x, toTarget.z);
+                        let angleDiff = targetAngle - this.group.rotation.y;
+                        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                        this.group.rotation.y += angleDiff * dt * 4;
+                        
+                        // Скорость убегания
+                        this.speed += (5.5 - this.speed) * dt * 3;
+                        const forward = new THREE.Vector3(0, 0, this.speed * dt).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(Math.sin(this.group.rotation.y), 0, Math.cos(this.group.rotation.y))));
+                        this.group.position.add(forward);
+                        this.group.position.x = Math.min(Math.max(this.group.position.x, -85), 85);
+                        this.group.position.z = Math.min(Math.max(this.group.position.z, -85), 85);
+                        
+                        // Если достигли цели
+                        if (toTarget.length() < 2) {
+                            this.runAwayTarget = null;
+                        }
+                    }
+                } else {
+                    this.speed *= 0.95;
+                    this.runAwayTarget = null;
+                }
+            }
+            
+            getPosition() {
+                return this.group.position;
+            }
+        }
+        
+        let pedestrians = [];
+        
+        function spawnPedestrian(x, z) {
+            return new Pedestrian(x, z);
+        }
+        
+        for (let i = 0; i < 45; i++) {
+            let x = (Math.random() - 0.5) * 170;
+            let z = (Math.random() - 0.5) * 160;
+            pedestrians.push(spawnPedestrian(x, z));
+        }
+        
+        // --- RAGDOLL ---
+        class Ragdoll {
+            constructor(position, hitDirection, hitForce) {
+                this.group = new THREE.Group();
+                this.parts = [];
+                this.velocities = [];
+                
+                const headPart = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), new THREE.MeshStandardMaterial({ color: 0xccaa99 }));
+                headPart.position.set(0, 0.85, 0);
+                this.group.add(headPart);
+                this.parts.push({ mesh: headPart, mass: 1.2, offset: new THREE.Vector3(0, 0.85, 0) });
+                
+                const torsoPart = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+                torsoPart.position.set(0, 0.3, 0);
+                this.group.add(torsoPart);
+                this.parts.push({ mesh: torsoPart, mass: 2.0, offset: new THREE.Vector3(0, 0.3, 0) });
+                
+                const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+                leftArm.position.set(-0.55, 0.65, 0);
+                this.group.add(leftArm);
+                this.parts.push({ mesh: leftArm, mass: 0.7, offset: new THREE.Vector3(-0.55, 0.65, 0) });
+                
+                const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+                rightArm.position.set(0.55, 0.65, 0);
+                this.group.add(rightArm);
+                this.parts.push({ mesh: rightArm, mass: 0.7, offset: new THREE.Vector3(0.55, 0.65, 0) });
+                
+                const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.65, 6), new THREE.MeshStandardMaterial({ color: 0x886666 }));
+                leftLeg.position.set(-0.3, -0.15, 0);
+                this.group.add(leftLeg);
+                this.parts.push({ mesh: leftLeg, mass: 1.0, offset: new THREE.Vector3(-0.3, -0.15, 0) });
+                
+                const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.65, 6), new THREE.MeshStandardMaterial({ color: 0x886666 }));
+                rightLeg.position.set(0.3, -0.15, 0);
+                this.group.add(rightLeg);
+                this.parts.push({ mesh: rightLeg, mass: 1.0, offset: new THREE.Vector3(0.3, -0.15, 0) });
+                
+                this.group.position.copy(position);
+                scene.add(this.group);
+                
+                const dirNorm = hitDirection.clone().normalize();
+                for (let i = 0; i < this.parts.length; i++) {
+                    const randomAngle = (Math.random() - 0.5) * 1.5;
+                    let vel = dirNorm.clone().multiplyScalar(hitForce * (0.6 + Math.random() * 0.8));
+                    vel.y += 4 + Math.random() * 4;
+                    vel.x += randomAngle * 2;
+                    vel.z += randomAngle * 2;
+                    this.velocities.push(vel);
+                }
+                
+                this.lifeTime = 0;
+                this.maxLife = 3.0;
+            }
+            
+            update(dt) {
+                this.lifeTime += dt;
+                if (this.lifeTime >= this.maxLife) {
+                    scene.remove(this.group);
+                    return false;
+                }
+                
+                for (let i = 0; i < this.parts.length; i++) {
+                    const part = this.parts[i];
+                    this.velocities[i].y -= 12 * dt;
+                    const newPos = part.offset.clone().add(this.velocities[i].clone().multiplyScalar(dt));
+                    part.mesh.position.copy(newPos);
+                    part.mesh.rotation.x += this.velocities[i].z * dt * 3;
+                    part.mesh.rotation.z += this.velocities[i].x * dt * 3;
+                    part.mesh.rotation.y += this.velocities[i].y * dt * 2;
+                }
+                return true;
+            }
+        }
+        
+        let ragdolls = [];
+        
+        // --- УБИЙСТВО ПЕШЕХОДОВ И РОЗЫСК ---
+        function killPedestrian(pedestrian, reason = 'car', hitDirection = null, force = 12) {
+            const pos = pedestrian.getPosition();
+            scene.remove(pedestrian.group);
+            pedestrians = pedestrians.filter(p => p !== pedestrian);
+            
+            if (!hitDirection) {
+                hitDirection = new THREE.Vector3((Math.random() - 0.5), 0.5, (Math.random() - 0.5)).normalize();
+            }
+            
+            const ragdoll = new Ragdoll(pos, hitDirection, force);
+            ragdolls.push(ragdoll);
+            
+            killsCount++;
+            document.getElementById('killsCount').innerText = killsCount;
+            money += 50;
+            moneySpan.innerText = money;
+            
+            // ОБНОВЛЕНИЕ УРОВНЯ РОЗЫСКА
+            let newWanted = Math.floor(killsCount / 2);
+            newWanted = Math.min(5, newWanted);
+            if (newWanted > wantedLevel) {
+                wantedLevel = newWanted;
+                document.getElementById('wantedLevel').innerText = wantedLevel;
+                
+                if (wantedLevel >= 1 && policeCars.length === 0) {
+                    addPoliceCar();
+                    msgDiv.textContent = '🚨 ПОЛИЦИЯ ЗАПУЩЕНА! Уровень ' + wantedLevel + ' ⭐';
+                    document.getElementById('siren').style.display = 'block';
+                } else if (wantedLevel >= 2 && policeCars.length < 2) {
+                    addPoliceCar();
+                } else if (wantedLevel >= 3 && policeCars.length < 3) {
+                    addPoliceCar();
+                } else if (wantedLevel >= 4 && policeCars.length < 5) {
+                    addPoliceCar();
+                    addPoliceCar();
+                } else if (wantedLevel >= 5 && policeCars.length < 7) {
+                    addPoliceCar();
+                    addPoliceCar();
+                }
+                msgDiv.style.opacity = '1';
+                msgDiv.textContent = `⚠️ УРОВЕНЬ РОЗЫСКА ${wantedLevel} ⭐ ⚠️`;
+                setTimeout(() => msgDiv.style.opacity = '0', 2000);
+            }
+            
+            const overlay = document.getElementById('bloodOverlay');
+            overlay.style.opacity = '0.45';
+            setTimeout(() => { overlay.style.opacity = '0'; }, 150);
+            
+            msgDiv.style.opacity = '1';
+            msgDiv.textContent = reason === 'car' ? `💀 СБИТ +$50 (Уровень ${wantedLevel}⭐)` : `👊 УБИТ +$50`;
+            setTimeout(() => msgDiv.style.opacity = '0', 1000);
+            
+            // Респавн нового пешехода
+            setTimeout(() => {
+                let newX = (Math.random() - 0.5) * 170;
+                let newZ = (Math.random() - 0.5) * 160;
+                pedestrians.push(spawnPedestrian(newX, newZ));
+            }, 800);
+        }
+        
+        // --- АРЕСТ ПОЛИЦИЕЙ (КАСАНИЕ) ---
+        function checkPoliceArrest() {
+            const playerPos = inCar && currentCar ? currentCar.group.position : playerGroup.position;
+            for (let i = 0; i < policeCars.length; i++) {
+                const police = policeCars[i];
+                const dist = playerPos.distanceTo(police.group.position);
+                if (dist < 2.5 && wantedLevel > 0) {
+                    gameActive = false;
+                    msgDiv.style.opacity = '1';
+                    msgDiv.textContent = '👮‍♂️ ПОЛИЦИЯ АРЕСТОВАЛА ВАС! Нажмите R 👮‍♂️';
+                    msgDiv.style.background = 'rgba(0,0,0,0.95)';
+                    msgDiv.style.whiteSpace = 'normal';
+                    msgDiv.style.textAlign = 'center';
+                    document.getElementById('siren').style.display = 'none';
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        // --- ИГРОВЫЕ ПАРАМЕТРЫ---
+        let money = 0;
+        let inCar = false;
+        let currentCar = null;
+        let carSpeed = 0;
+        let gameActive = true;
+        
+        const moneySpan = document.getElementById('moneyValue');
+        const msgDiv = document.getElementById('message');
+        
+        const keyState = { w: false, s: false, a: false, d: false };
+        let yaw = -0.5;
+        let pitch = 0.2;
+        
+        document.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement === renderer.domElement && gameActive) {
+                yaw -= e.movementX * 0.0028;
+                pitch -= e.movementY * 0.0028;
+                pitch = Math.min(Math.max(pitch, -0.6), 0.8);
+            }
+        });
+        
+        renderer.domElement.addEventListener('click', () => {
+            if (gameActive) renderer.domElement.requestPointerLock();
+        });
+        
+        window.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            switch(e.code) {
+                case 'KeyW': keyState.w = true; break;
+                case 'KeyS': keyState.s = true; break;
+                case 'KeyA': keyState.a = true; break;
+                case 'KeyD': keyState.d = true; break;
+                case 'KeyF':
+                    if (!inCar) {
+                        let closest = null;
+                        let minDist = 3.5;
+                        cars.forEach(car => {
+                            const dist = playerGroup.position.distanceTo(car.group.position);
+                            if (dist < minDist && !car.isPolice) {
+                                minDist = dist;
+                                closest = car;
+                            }
+                        });
+                        if (closest) {
+                            inCar = true;
+                            currentCar = closest;
+                            playerGroup.visible = false;
+                            msgDiv.style.opacity = '1';
+                            msgDiv.textContent = '🚗 В машине! Уходите от полиции!';
+                            setTimeout(() => msgDiv.style.opacity = '0', 2000);
+                        }
+                    } else {
+                        inCar = false;
+                        playerGroup.position.copy(currentCar.group.position);
+                        playerGroup.visible = true;
+                        currentCar = null;
+                        carSpeed = 0;
+                        msgDiv.style.opacity = '1';
+                        msgDiv.textContent = '🚶 Вы вышли';
+                        setTimeout(() => msgDiv.style.opacity = '0', 1500);
+                    }
+                    break;
+                case 'KeyR': location.reload(); break;
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keyState.w = false; break;
+                case 'KeyS': keyState.s = false; break;
+                case 'KeyA': keyState.a = false; break;
+                case 'KeyD': keyState.d = false; break;
+            }
+        });
+        
+        // Атака пешком
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && gameActive && !inCar) {
+                const forward = new THREE.Vector3(0,0,1).applyQuaternion(playerGroup.quaternion);
+                const pos = playerGroup.position;
+                for (let i = 0; i < pedestrians.length; i++) {
+                    const ped = pedestrians[i];
+                    const toP = ped.getPosition().clone().sub(pos);
+                    if (toP.length() < 2.4 && forward.dot(toP.clone().normalize()) > 0.4) {
+                        const hitDir = toP.clone().normalize();
+                        killPedestrian(ped, 'punch', hitDir, 8);
+                        break;
+                    }
+                }
+            }
+        });
+        
+        // Проверка сбивания машиной
+        function checkCarHits() {
+            if (!gameActive) return;
+            if (inCar && currentCar) {
+                const carPos = currentCar.group.position;
+                const carForward = new THREE.Vector3(Math.sin(currentCar.angle), 0, Math.cos(currentCar.angle));
+                for (let i = 0; i < pedestrians.length; i++) {
+                    const ped = pedestrians[i];
+                    const pedPos = ped.getPosition();
+                    const toPed = pedPos.clone().sub(carPos);
+                    const dist = toPed.length();
+                    if (dist < 2.2) {
+                        const dot = carForward.dot(toPed.clone().normalize());
+                        if (dot > 0.2 || dist < 1.3) {
+                            const hitForce = Math.min(18, Math.abs(currentCar.speed) * 1.5 + 5);
+                            const hitDir = carForward.clone();
+                            killPedestrian(ped, 'car', hitDir, hitForce);
+                            i--;
+                        }
+                    }
+                }
+            }
+        }
+        
+        let pickups = [];
+        for (let i=0; i<80; i++) {
+            const coin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12,12), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0x442200 }));
+            coin.position.set((Math.random()-0.5)*170, 0.15, (Math.random()-0.5)*160);
+            scene.add(coin);
+            pickups.push(coin);
+        }
+        
+        function updateMovement(dt) {
+            if (!gameActive) return;
+            if (!inCar) {
+                const move = new THREE.Vector3(0,0,0);
+                if (keyState.w) move.z = 1;
+                if (keyState.s) move.z = -1;
+                if (keyState.d) move.x = 1;
+                if (keyState.a) move.x = -1;
+                move.normalize();
+                move.applyQuaternion(playerGroup.quaternion);
+                playerGroup.position.x += move.x * 7.2 * dt;
+                playerGroup.position.z += move.z * 7.2 * dt;
+                playerGroup.position.x = Math.min(Math.max(playerGroup.position.x, -92), 92);
+                playerGroup.position.z = Math.min(Math.max(playerGroup.position.z, -85), 85);
+                if (move.x !== 0 || move.z !== 0) {
+                    const angle = Math.atan2(move.x, move.z);
+                    playerGroup.rotation.y = angle;
+                } else {
+                    playerGroup.rotation.y = yaw;
+                }
+                const targetPos = playerGroup.position.clone();
+                const offset = new THREE.Vector3(-Math.sin(yaw)*5.2, 2.6 + pitch*1.2, -Math.cos(yaw)*5.2);
+                camera.position.lerp(targetPos.clone().add(offset), 0.12);
+                camera.lookAt(targetPos);
+            } else {
+                if (currentCar) {
+                    let acc = 0;
+                    if (keyState.w) acc = 14;
+                    if (keyState.s) acc = -9;
+                    carSpeed += acc * dt;
+                    carSpeed *= 0.97;
+                    carSpeed = Math.min(Math.max(carSpeed, -16), 28);
+                    let steer = 0;
+                    if (keyState.a) steer = 2.0;
+                    if (keyState.d) steer = -2.0;
+                    currentCar.angle += steer * dt * (Math.abs(carSpeed)/13 + 0.4);
+                    currentCar.speed = carSpeed;
+                    currentCar.update(dt, playerGroup.position);
+                    const carPos = currentCar.group.position;
+                    const carAngle = currentCar.angle;
+                    const off = new THREE.Vector3(-Math.sin(carAngle)*6, 2.8, -Math.cos(carAngle)*6);
+                    camera.position.lerp(carPos.clone().add(off), 0.12);
+                    camera.lookAt(carPos);
+                }
+            }
+        }
+        
+        function updatePickups() {
+            const pos = inCar && currentCar ? currentCar.group.position : playerGroup.position;
+            for (let i=0; i<pickups.length; i++) {
+                if (pos.distanceTo(pickups[i].position) < 1.3) {
+                    scene.remove(pickups[i]);
+                    pickups.splice(i,1);
+                    money += 40;
+                    moneySpan.innerText = money;
+                    i--;
+                }
+            }
+        }
+        
+        let lastTime = performance.now();
+        
+        function animate() {
+            const now = performance.now();
+            let dt = Math.min(0.033, (now - lastTime) / 1000);
+            lastTime = now;
+            
+            if (gameActive) {
+                updateMovement(dt);
+                updatePickups();
+                checkCarHits();
+                
+                // Обновляем пешеходов (убегание)
+                const playerPos = inCar && currentCar ? currentCar.group.position : playerGroup.position;
+                for (let ped of pedestrians) {
+                    ped.update(dt, playerPos);
+                }
+                
+                // Обновляем все машины
+                for (let car of cars) {
+                    car.update(dt, playerPos);
+                }
+                
+                // Проверка ареста (полиция касается игрока)
+                const arrested = checkPoliceArrest();
+                if (arrested) gameActive = false;
+                
+                for (let i = 0; i < ragdolls.length; i++) {
+                    const alive = ragdolls[i].update(dt);
+                    if (!alive) {
+                        ragdolls.splice(i, 1);
+                        i--;
+                    }
+                }
+                
+                const tm = Date.now() * 0.01;
+                leftEar.rotation.z = Math.sin(tm) * 0.12;
+                rightEar.rotation.z = -Math.sin(tm) * 0.12;
+            }
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        playerGroup.position.set(0, 0.2, 0);
+        lastTime = performance.now();
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log('🚔 ПЕШЕХОДЫ УБЕГАЮТ! ПОЛИЦИЯ АРЕСТОВЫВАЕТ ПРИ КАСАНИИ! 🚔');
+    </script>
+</body>
+</html>

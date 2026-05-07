@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>MAUS CITY: ПОЛИЦИЯ ПРЕСЛЕДУЕТ | ПЕШЕХОДЫ УБЕГАЮТ</title>
+    <title>MAUS CITY: МАГАЗИН ОРУЖИЯ | УЛУЧШЕННАЯ ГРАФИКА</title>
     <style>
         body { margin: 0; overflow: hidden; font-family: 'Courier New', monospace; }
         #hud {
@@ -19,7 +19,7 @@
             backdrop-filter: blur(4px);
             font-weight: bold;
             border-left: 4px solid #ff3300;
-            font-size: 14px;
+            font-size: 12px;
         }
         #money {
             position: absolute;
@@ -29,7 +29,7 @@
             padding: 10px 25px;
             border-radius: 8px;
             color: #ffcc44;
-            font-size: 26px;
+            font-size: 24px;
             font-weight: bold;
             font-family: monospace;
             pointer-events: none;
@@ -72,7 +72,7 @@
             color: #bbbbbb;
             padding: 6px 12px;
             border-radius: 8px;
-            font-size: 11px;
+            font-size: 10px;
             z-index: 100;
             pointer-events: none;
         }
@@ -85,7 +85,7 @@
             color: #ff6666;
             padding: 8px 20px;
             border-radius: 40px;
-            font-size: 16px;
+            font-size: 14px;
             white-space: nowrap;
             pointer-events: none;
             transition: 0.3s;
@@ -110,7 +110,7 @@
             position: fixed;
             bottom: 30px;
             right: 30px;
-            font-size: 40px;
+            font-size: 30px;
             z-index: 150;
             pointer-events: none;
             animation: blink 0.3s infinite;
@@ -120,29 +120,147 @@
             0%, 100% { opacity: 1; text-shadow: 0 0 10px red; }
             50% { opacity: 0.5; text-shadow: 0 0 20px blue; }
         }
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 300;
+            pointer-events: none;
+            box-shadow: 0 0 0 2px black, 0 0 0 4px rgba(255,255,255,0.3);
+        }
+        #weapon-ui {
+            position: absolute;
+            bottom: 30px;
+            right: 100px;
+            background: rgba(0,0,0,0.85);
+            color: #ffaa44;
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            font-family: monospace;
+            pointer-events: none;
+            border: 1px solid #ffaa44;
+            display: flex;
+            gap: 20px;
+        }
+        .weapon-slot {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .weapon-slot.active {
+            color: #ff6600;
+            text-shadow: 0 0 5px #ff6600;
+        }
+        #shop {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 2px solid #ffaa44;
+            border-radius: 16px;
+            padding: 20px;
+            z-index: 400;
+            text-align: center;
+            color: white;
+            font-family: monospace;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 300px;
+            backdrop-filter: blur(10px);
+        }
+        #shop h2 {
+            margin: 0 0 10px 0;
+            color: #ffaa44;
+        }
+        .shop-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border: 1px solid #ffaa44;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .shop-item:hover {
+            background: rgba(255,170,68,0.2);
+            transform: scale(1.02);
+        }
+        .shop-item button {
+            background: #ffaa44;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: monospace;
+        }
+        .shop-item button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        #close-shop {
+            background: #ff4444;
+            color: white;
+            border: none;
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        #shop-indicator {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: #ffaa44;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 100;
+            pointer-events: none;
+            border-left: 3px solid #ffaa44;
+        }
         </style>
 </head>
 <body>
     <div class="blood-effect" id="bloodOverlay"></div>
     <div class="siren" id="siren">🚨 ПОЛИЦИЯ 🚨</div>
-    <div id="hud">
-        🚔 MAUS CITY | 👮‍♂️ ПОЛИЦИЯ ПРЕСЛЕДУЕТ | 🏃 ПЕШЕХОДЫ УБЕГАЮТ
+    <div id="crosshair"></div>
+    <div id="hud">🔫 MAUS CITY | МАГАЗИН ОРУЖИЯ | 🚔 ПОЛИЦИЯ ПРЕСЛЕДУЕТ</div>
+    <div id="money">💵 $<span id="moneyValue">0</span></div>
+    <div id="stats">👥 СБИТО: <span id="killsCount">0</span></div>
+    <div id="wanted">⭐ РОЗЫСК: <span id="wantedLevel">0</span> ⭐</div>
+    <div id="weapon-ui">
+        <div class="weapon-slot" id="weapon-pistol">🔫 ПИСТОЛЕТ</div>
+        <div class="weapon-slot" id="weapon-shotgun">🔫 ДРОБОВИК</div>
+        <div class="weapon-slot" id="weapon-rifle">🔫 АВТОМАТ</div>
     </div>
-    <div id="money">
-        💵 $<span id="moneyValue">0</span>
+    <div id="shop-indicator">🏪 НАЖМИТЕ E ДЛЯ МАГАЗИНА ОРУЖИЯ</div>
+    <div id="shop">
+        <h2>🏪 МАГАЗИН ОРУЖИЯ</h2>
+        <div class="shop-item" id="buy-shotgun">
+            <span>🔫 ДРОБОВИК - РАЗНОСИТ ВРАГОВ</span>
+            <button>$500</button>
+        </div>
+        <div class="shop-item" id="buy-rifle">
+            <span>🔫 АВТОМАТ - СКОРОСТРЕЛЬНЫЙ</span>
+            <button>$1000</button>
+        </div>
+        <button id="close-shop">ЗАКРЫТЬ [E]</button>
     </div>
-    <div id="stats">
-        👥 СБИТО: <span id="killsCount">0</span>
-    </div>
-    <div id="wanted">
-        ⭐ РОЗЫСК: <span id="wantedLevel">0</span> ⭐
-    </div>
-    <div id="controls">
-        🎮 WASD — ходьба/езда | 🖱️ Мышь — поворот | 🔫 ЛКМ — удар | 🚗 F — сесть/выйти | 🔄 R — рестарт
-    </div>
-    <div id="message">
-        🚗 Нажми F, чтобы сесть в машину!
-    </div>
+    <div id="controls">🎮 WASD + мышь | 🔫 ЛКМ — стрельба | 🚗 F — сесть/выйти из машины | 🛒 E — магазин оружия | 🔄 R — рестарт</div>
+    <div id="message">🚗 Нажми F, чтобы сесть в машину!</div>
 
     <script type="importmap">
         {
@@ -155,434 +273,321 @@
 
     <script type="module">
         import * as THREE from 'three';
-        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-        // --- СЦЕНА ---
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x071a3b);
-        scene.fog = new THREE.FogExp2(0x071a3b, 0.003);
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
         
-        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500);
-        camera.position.set(0, 2.5, 6);
+        // --- СЦЕНА С УЛУЧШЕННОЙ ГРАФИКОЙ ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.002);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
+        camera.position.set(0, 1.6, 0);
         
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
         document.body.appendChild(renderer.domElement);
         
-        // --- ОСВЕЩЕНИЕ ---
-        const ambient = new THREE.AmbientLight(0x334455);
-        scene.add(ambient);
-        const sun = new THREE.DirectionalLight(0xffeedd, 1.1);
-        sun.position.set(20, 25, -10);
-        sun.castShadow = true;
-        sun.shadow.mapSize.width = 1024;
-        scene.add(sun);
-        const backLight = new THREE.PointLight(0x5577aa, 0.4);
-        backLight.position.set(-5, 5, -8);
-        scene.add(backLight);
+        // --- ЭФФЕКТЫ (Bloom) ---
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.3, 0.2);
+        bloomPass.threshold = 0.1;
+        bloomPass.strength = 0.6;
+        bloomPass.radius = 0.5;
+        const effectComposer = new EffectComposer(renderer);
+        effectComposer.addPass(renderScene);
+        effectComposer.addPass(bloomPass);
         
-        // --- КАРТА ---
-        const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a3a2a, roughness: 0.9 });
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMat);
+        // --- УЛУЧШЕННОЕ ОСВЕЩЕНИЕ ---
+        const ambient = new THREE.AmbientLight(0x404060, 0.7);
+        scene.add(ambient);
+        
+        const sun = new THREE.DirectionalLight(0xfff5e0, 1.4);
+        sun.position.set(25, 30, -12);
+        sun.castShadow = true;
+        sun.receiveShadow = true;
+        sun.shadow.mapSize.width = 4096;
+        sun.shadow.mapSize.height = 4096;
+        sun.shadow.camera.near = 0.5;
+        sun.shadow.camera.far = 100;
+        sun.shadow.camera.left = -40;
+        sun.shadow.camera.right = 40;
+        sun.shadow.camera.top = 40;
+        sun.shadow.camera.bottom = -40;
+        scene.add(sun);
+        
+        // Заполняющий свет
+        const fillLight = new THREE.PointLight(0x88aaff, 0.4);
+        fillLight.position.set(0, 10, 0);
+        scene.add(fillLight);
+        
+        // --- ТЕКСТУРЫ ВЫСОКОГО КАЧЕСТВА ---
+        const canvasGround = document.createElement('canvas');
+        canvasGround.width = 1024; canvasGround.height = 1024;
+        const ctxGround = canvasGround.getContext('2d');
+        ctxGround.fillStyle = '#2a4a2a';
+        ctxGround.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 30000; i++) {
+            ctxGround.fillStyle = `rgba(50,80,40,${Math.random() * 0.6})`;
+            ctxGround.fillRect(Math.floor(Math.random() * 1024), Math.floor(Math.random() * 1024), 3, 3);
+        }
+        for (let i = 0; i < 5000; i++) {
+            ctxGround.fillStyle = `rgba(100,130,70,${Math.random() * 0.4})`;
+            ctxGround.fillRect(Math.floor(Math.random() * 1024), Math.floor(Math.random() * 1024), 2, 2);
+        }
+        const groundTexture = new THREE.CanvasTexture(canvasGround);
+        groundTexture.repeat.set(30, 30);
+        groundTexture.wrapS = THREE.RepeatWrapping;
+        groundTexture.wrapT = THREE.RepeatWrapping;
+        
+        const canvasBrick = document.createElement('canvas');
+        canvasBrick.width = 512; canvasBrick.height = 512;
+        const ctxBrick = canvasBrick.getContext('2d');
+        ctxBrick.fillStyle = '#7a5a4a';
+        ctxBrick.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y += 32) {
+            for (let x = 0; x < 512; x += 64) {
+                ctxBrick.fillStyle = '#9a7a6a';
+                ctxBrick.fillRect(x + (y % 64 === 0 ? 0 : 32), y, 56, 24);
+                ctxBrick.fillStyle = '#5a3a2a';
+                ctxBrick.fillRect(x + (y % 64 === 0 ? 4 : 36), y + 4, 48, 16);
+                ctxBrick.fillStyle = '#8a6a5a';
+                ctxBrick.fillRect(x + (y % 64 === 0 ? 8 : 40), y + 8, 40, 12);
+            }
+        }
+        const brickTexture = new THREE.CanvasTexture(canvasBrick);
+        brickTexture.repeat.set(2, 4);
+        brickTexture.wrapS = THREE.RepeatWrapping;
+        brickTexture.wrapT = THREE.RepeatWrapping;
+        
+        const canvasRoad = document.createElement('canvas');
+        canvasRoad.width = 1024; canvasRoad.height = 1024;
+        const ctxRoad = canvasRoad.getContext('2d');
+        ctxRoad.fillStyle = '#2a2a2a';
+        ctxRoad.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 20000; i++) {
+            ctxRoad.fillStyle = `rgba(60,60,60,${Math.random() * 0.5})`;
+            ctxRoad.fillRect(Math.floor(Math.random() * 1024), Math.floor(Math.random() * 1024), 2, 2);
+        }
+        for (let i = 0; i < 2000; i++) {
+            ctxRoad.fillStyle = `rgba(180,160,100,${Math.random() * 0.4})`;
+            ctxRoad.fillRect(Math.floor(Math.random() * 1024), Math.floor(Math.random() * 1024), 1, 4);
+        }
+        const roadTexture = new THREE.CanvasTexture(canvasRoad);
+        roadTexture.repeat.set(12, 12);
+        roadTexture.wrapS = THREE.RepeatWrapping;
+        roadTexture.wrapT = THREE.RepeatWrapping;
+        
+        // --- ЗЕМЛЯ ---
+        const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.85, metalness: 0.05 });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMat);
         ground.rotation.x = -Math.PI/2;
         ground.position.y = -0.3;
         ground.receiveShadow = true;
         scene.add(ground);
         
-        const roadMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
-        const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(12, 400), roadMat);
+        // --- ДОРОГИ ---
+        const roadMat = new THREE.MeshStandardMaterial({ map: roadTexture, roughness: 0.5, metalness: 0.2 });
+        const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 500), roadMat);
         mainRoad.rotation.x = -Math.PI/2;
         mainRoad.position.y = -0.25;
         mainRoad.position.z = 0;
+        mainRoad.receiveShadow = true;
         scene.add(mainRoad);
         
-        const roadX = new THREE.Mesh(new THREE.PlaneGeometry(400, 12), roadMat);
+        const roadX = new THREE.Mesh(new THREE.PlaneGeometry(500, 14), roadMat);
         roadX.rotation.x = -Math.PI/2;
         roadX.position.y = -0.25;
         roadX.position.x = 0;
+        roadX.receiveShadow = true;
         scene.add(roadX);
         
-        // Здания
-        const buildingMat = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.5 });
-        for (let i = -90; i <= 90; i+= 14) {
-            for (let j = -70; j <= 70; j+= 12) {
-                if (Math.abs(i) < 15 && Math.abs(j) < 12) continue;
-                const h = 1.8 + Math.random() * 5.5;
-                const building = new THREE.Mesh(new THREE.BoxGeometry(3.2, h, 3.2), buildingMat);
+        // Разметка дорог
+        const lineMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0x442200 });
+        for (let z = -240; z <= 240; z += 10) {
+            const line = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 2.0), lineMat);
+            line.position.set(0, -0.2, z);
+            line.castShadow = true;
+            scene.add(line);
+        }
+        for (let x = -240; x <= 240; x += 10) {
+            const line = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.4), lineMat);
+            line.position.set(x, -0.2, 0);
+            line.castShadow = true;
+            scene.add(line);
+        }
+        
+        // --- ЗДАНИЯ С УЛУЧШЕННЫМИ ТЕКСТУРАМИ ---
+        for (let i = -120; i <= 120; i += 16) {
+            for (let j = -100; j <= 100; j += 14) {
+                if (Math.abs(i) < 18 && Math.abs(j) < 16) continue;
+                const h = 2.0 + Math.random() * 6.5;
+                const building = new THREE.Mesh(new THREE.BoxGeometry(3.6, h, 3.6), new THREE.MeshStandardMaterial({ map: brickTexture, roughness: 0.35, metalness: 0.05 }));
                 building.position.set(i, h/2 - 0.2, j);
                 building.castShadow = true;
                 building.receiveShadow = true;
                 scene.add(building);
+                
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0x883333, roughness: 0.7 }));
+                roof.position.set(i, h - 0.05, j);
+                roof.rotation.y = Math.PI/4;
+                roof.castShadow = true;
+                scene.add(roof);
+                
+                // Окна (светящиеся)
+                const windowMat = new THREE.MeshStandardMaterial({ color: 0xffaa66, emissive: 0xff4411, emissiveIntensity: 0.3 });
+                const windowGeo = new THREE.BoxGeometry(0.8, 0.8, 0.1);
+                const windowPos = [[0.8, h*0.6, 1.81], [-0.8, h*0.6, 1.81], [0.8, h*0.3, 1.81], [-0.8, h*0.3, 1.81]];
+                windowPos.forEach(pos => {
+                    const win = new THREE.Mesh(windowGeo, windowMat);
+                    win.position.set(i + pos[0], pos[1] + (h/2 - 1), j + pos[2]);
+                    win.castShadow = true;
+                    scene.add(win);
+                });
             }
         }
         
         // --- ПЕРСОНАЖ ---
-        const playerGroup = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 32, 32), new THREE.MeshStandardMaterial({ color: 0xaa9977 }));
-        body.position.y = 0;
-        playerGroup.add(body);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 32, 32), new THREE.MeshStandardMaterial({ color: 0xccaa88 }));
-        head.position.y = 0.98;
-        playerGroup.add(head);
-        const earMat = new THREE.MeshStandardMaterial({ color: 0x664422 });
-        const leftEar = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.8, 8), earMat);
-        leftEar.position.set(-0.72, 1.42, 0);
-        const rightEar = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.8, 8), earMat);
-        rightEar.position.set(0.72, 1.42, 0);
-        playerGroup.add(leftEar);
-        playerGroup.add(rightEar);
-        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x88aaff });
-        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), eyeMat);
-        leftEye.position.set(-0.28, 1.12, 0.72);
-        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), eyeMat);
-        rightEye.position.set(0.28, 1.12, 0.72);
-        playerGroup.add(leftEye);
-        playerGroup.add(rightEye);
-        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
-        const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 24), pupilMat);
-        leftPupil.position.set(-0.28, 1.09, 0.94);
-        const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 24), pupilMat);
-        rightPupil.position.set(0.28, 1.09, 0.94);
-        playerGroup.add(leftPupil);
-        playerGroup.add(rightPupil);
-        const bandana = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x3377ff }));
-        bandana.position.y = -0.15;
-        playerGroup.add(bandana);
+        const playerModel = new THREE.Group();
+        playerModel.castShadow = true;
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 32, 32), new THREE.MeshStandardMaterial({ color: 0xaa9977, roughness: 0.2, metalness: 0.1 }));
+        body.position.y = -0.8;
+        body.castShadow = true;
+        playerModel.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 32), new THREE.MeshStandardMaterial({ color: 0xccaa88, roughness: 0.15 }));
+        head.position.y = -0.15;
+        head.castShadow = true;
+        playerModel.add(head);
+        const leftEar = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0x664422 }));
+        leftEar.position.set(-0.6, 0.25, 0);
+        leftEar.castShadow = true;
+        const rightEar = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0x664422 }));
+        rightEar.position.set(0.6, 0.25, 0);
+        rightEar.castShadow = true;
+        playerModel.add(leftEar);
+        playerModel.add(rightEar);
+        scene.add(playerModel);
         
-        playerGroup.castShadow = true;
-        scene.add(playerGroup);
+        // --- СИСТЕМА ОРУЖИЯ ---
+        let currentWeapon = 'pistol';
+        let hasShotgun = false;
+        let hasRifle = false;
         
-        // --- МАШИНЫ ---
-        class GenericCar {
-            constructor(x, z, color, isPolice = false) {
-                this.group = new THREE.Group();
-                this.isPolice = isPolice;
-                const bodyCar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 3.0), new THREE.MeshStandardMaterial({ color: color, metalness: 0.6 }));
-                bodyCar.position.y = 0.2;
-                bodyCar.castShadow = true;
-                const roof = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.8), new THREE.MeshStandardMaterial({ color: isPolice ? 0x0000aa : 0x222222 }));
-                roof.position.y = 0.6;
-                this.group.add(bodyCar);
-                this.group.add(roof);
-                
-                if (isPolice) {
-                    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.15, 0.4), new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.5 }));
-                    lightBar.position.y = 0.85;
-                    this.group.add(lightBar);
-                    this.lightBar = lightBar;
-                }
-                
-                this.group.position.set(x, 0.05, z);
-                scene.add(this.group);
-                this.speed = 0;
-                this.angle = 0;
-            }
-            
-            update(dt, playerPos) {
-                if (this.isPolice && playerPos) {
-                    // Полицейская погоня
-                    const toPlayer = new THREE.Vector3().subVectors(playerPos, this.group.position);
-                    const targetAngle = Math.atan2(toPlayer.x, toPlayer.z);
-                    let angleDiff = targetAngle - this.angle;
-                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-                    this.angle += angleDiff * dt * 2.8;
-                    
-                    const dist = toPlayer.length();
-                    let targetSpeed = 14;
-                    if (dist < 6) targetSpeed = 7;
-                    if (dist > 18) targetSpeed = 20;
-                    this.speed += (targetSpeed - this.speed) * dt * 2.5;
-                    this.speed = Math.min(Math.max(this.speed, 0), 26);
-                    
-                    if (this.lightBar) {
-                        const blink = Math.sin(Date.now() * 0.02) > 0;
-                        this.lightBar.material.emissiveIntensity = blink ? 1.2 : 0.2;
-                        this.lightBar.material.color.setHex(blink ? 0xff0000 : 0x0000ff);
-                    }
-                }
-                
-                if (Math.abs(this.speed) > 0.01) {
-                    const forward = new THREE.Vector3(0, 0, this.speed * dt).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(Math.sin(this.angle), 0, Math.cos(this.angle))));
-                    this.group.position.add(forward);
-                    this.group.rotation.y = this.angle;
-                    this.group.position.x = Math.min(Math.max(this.group.position.x, -90), 90);
-                    this.group.position.z = Math.min(Math.max(this.group.position.z, -90), 90);
-                }
-            }
+        function updateWeaponUI() {
+            document.getElementById('weapon-pistol').classList.toggle('active', currentWeapon === 'pistol');
+            document.getElementById('weapon-shotgun').classList.toggle('active', currentWeapon === 'shotgun');
+            document.getElementById('weapon-rifle').classList.toggle('active', currentWeapon === 'rifle');
         }
         
+        function shootRay() {
+            const raycaster = new THREE.Raycaster();
+            const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            raycaster.set(camera.position, direction);
+            
+            let damage = 1;
+            let projectileCount = 1;
+            if (currentWeapon === 'shotgun') projectileCount = 5;
+            if (currentWeapon === 'rifle') damage = 2;
+            
+            for (let p = 0; p < projectileCount; p++) {
+                let spreadDir = direction.clone();
+                if (projectileCount > 1) {
+                    spreadDir.x += (Math.random() - 0.5) * 0.1;
+                    spreadDir.z += (Math.random() - 0.5) * 0.1;
+                    spreadDir.normalize();
+                }
+                const spreadRay = new THREE.Raycaster(camera.position, spreadDir);
+                
+                for (let i = 0; i < pedestrians.length; i++) {
+                    const ped = pedestrians[i];
+                    const bounds = new THREE.Box3().setFromObject(ped.group);
+                    if (spreadRay.ray.intersectsBox(bounds)) {
+                        killPedestrian(ped, 'gun');
+                        break;
+                    }
+                }
+            }
+            
+            // Визуальные эффекты
+            const flash = new THREE.PointLight(0xffaa44, 1.5, 15);
+            flash.position.copy(camera.position);
+            scene.add(flash);
+            setTimeout(() => scene.remove(flash), 50);
+            
+            const flashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 4, 4), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff4400 }));
+            flashMesh.position.copy(camera.position);
+            scene.add(flashMesh);
+            setTimeout(() => scene.remove(flashMesh), 80);
+        }
+        
+        // --- МАГАЗИН ---
+        let shopOpen = false;
+        const shopDiv = document.getElementById('shop');
+        
+        function openShop() {
+            if (inCar) return;
+            shopOpen = true;
+            shopDiv.style.display = 'flex';
+            renderer.domElement.style.pointerEvents = 'none';
+            document.exitPointerLock();
+        }
+        
+        function closeShop() {
+            shopOpen = false;
+            shopDiv.style.display = 'none';
+            renderer.domElement.style.pointerEvents = 'auto';
+        }
+        
+        document.getElementById('buy-shotgun').addEventListener('click', () => {
+            if (money >= 500 && !hasShotgun) {
+                money -= 500;
+                hasShotgun = true;
+                moneySpan.innerText = money;
+                msgDiv.textContent = '🔫 ДРОБОВИК КУПЛЕН! Нажмите 2 для выбора';
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 2000);
+            } else if (hasShotgun) {
+                msgDiv.textContent = '❌ У ВАС УЖЕ ЕСТЬ ДРОБОВИК';
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 1500);
+            } else {
+                msgDiv.textContent = '❌ НЕДОСТАТОЧНО ДЕНЕГ! НУЖНО $500';
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 1500);
+            }
+        });
+        
+        document.getElementById('buy-rifle').addEventListener('click', () => {
+            if (money >= 1000 && !hasRifle) {
+                money -= 1000;
+                hasRifle = true;
+                moneySpan.innerText = money;
+                msgDiv.textContent = '🔫 АВТОМАТ КУПЛЕН! Нажмите 3 для выбора';
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 2000);
+            } else if (hasRifle) {
+                msgDiv.textContent = '❌ У ВАС УЖЕ ЕСТЬ АВТОМАТ';
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 1500);
+            } else {
+                msgDiv.textContent = '❌ НЕДОСТАТОЧНО ДЕНЕГ! НУЖНО $1000';
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 1500);
+            }
+        });
+        
+        document.getElementById('close-shop').addEventListener('click', closeShop);
+        
+        // --- ОСТАЛЬНОЙ КОД ИГРЫ ---
         let cars = [];
         let policeCars = [];
         let wantedLevel = 0;
         let killsCount = 0;
-        
-        const carColors = [0xcc3333, 0x33cc33, 0x3399ff, 0xffcc33, 0xdd66ff, 0x44aaff];
-        for (let i = 0; i < 30; i++) {
-            let x = (Math.random() - 0.5) * 160;
-            let z = (Math.random() - 0.5) * 140;
-            cars.push(new GenericCar(x, z, carColors[Math.floor(Math.random() * carColors.length)], false));
-        }
-        
-        function addPoliceCar() {
-            if (policeCars.length >= 8) return;
-            let angle = Math.random() * Math.PI * 2;
-            let x = playerGroup.position.x + Math.cos(angle) * 20;
-            let z = playerGroup.position.z + Math.sin(angle) * 20;
-            x = Math.min(Math.max(x, -85), 85);
-            z = Math.min(Math.max(z, -85), 85);
-            const police = new GenericCar(x, z, 0x2266ff, true);
-            policeCars.push(police);
-            cars.push(police);
-        }
-        
-        // --- ПЕШЕХОДЫ С УБЕГАНИЕМ ---
-        class Pedestrian {
-            constructor(x, z) {
-                this.group = new THREE.Group();
-                const pBody = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
-                pBody.position.y = 0.3;
-                this.group.add(pBody);
-                const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), new THREE.MeshStandardMaterial({ color: 0xccaa99 }));
-                pHead.position.y = 0.85;
-                this.group.add(pHead);
-                const pEye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-                pEye.position.set(-0.15, 0.95, 0.4);
-                this.group.add(pEye);
-                const pEye2 = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-                pEye2.position.set(0.15, 0.95, 0.4);
-                this.group.add(pEye2);
-                this.group.position.set(x, 0, z);
-                scene.add(this.group);
-                
-                this.speed = 0;
-                this.runAwayTarget = null;
-                this.health = 1;
-            }
-            
-            update(dt, playerPos) {
-                if (!playerPos) return;
-                const distToPlayer = this.group.position.distanceTo(playerPos);
-                
-                // Если игрок близко - убегаем
-                if (distToPlayer < 12 && wantedLevel > 0) {
-                    // Выбираем случайную точку для убегания
-                    if (!this.runAwayTarget || Math.random() < 0.02) {
-                        const angle = Math.random() * Math.PI * 2;
-                        const radius = 15 + Math.random() * 20;
-                        this.runAwayTarget = new THREE.Vector3(
-                            this.group.position.x + Math.cos(angle) * radius,
-                            0,
-                            this.group.position.z + Math.sin(angle) * radius
-                        );
-                        // Ограничиваем картой
-                        this.runAwayTarget.x = Math.min(Math.max(this.runAwayTarget.x, -85), 85);
-                        this.runAwayTarget.z = Math.min(Math.max(this.runAwayTarget.z, -85), 85);
-                    }
-                    
-                    if (this.runAwayTarget) {
-                        const toTarget = new THREE.Vector3().subVectors(this.runAwayTarget, this.group.position);
-                        const targetAngle = Math.atan2(toTarget.x, toTarget.z);
-                        let angleDiff = targetAngle - this.group.rotation.y;
-                        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-                        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-                        this.group.rotation.y += angleDiff * dt * 4;
-                        
-                        // Скорость убегания
-                        this.speed += (5.5 - this.speed) * dt * 3;
-                        const forward = new THREE.Vector3(0, 0, this.speed * dt).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(Math.sin(this.group.rotation.y), 0, Math.cos(this.group.rotation.y))));
-                        this.group.position.add(forward);
-                        this.group.position.x = Math.min(Math.max(this.group.position.x, -85), 85);
-                        this.group.position.z = Math.min(Math.max(this.group.position.z, -85), 85);
-                        
-                        // Если достигли цели
-                        if (toTarget.length() < 2) {
-                            this.runAwayTarget = null;
-                        }
-                    }
-                } else {
-                    this.speed *= 0.95;
-                    this.runAwayTarget = null;
-                }
-            }
-            
-            getPosition() {
-                return this.group.position;
-            }
-        }
-        
-        let pedestrians = [];
-        
-        function spawnPedestrian(x, z) {
-            return new Pedestrian(x, z);
-        }
-        
-        for (let i = 0; i < 45; i++) {
-            let x = (Math.random() - 0.5) * 170;
-            let z = (Math.random() - 0.5) * 160;
-            pedestrians.push(spawnPedestrian(x, z));
-        }
-        
-        // --- RAGDOLL ---
-        class Ragdoll {
-            constructor(position, hitDirection, hitForce) {
-                this.group = new THREE.Group();
-                this.parts = [];
-                this.velocities = [];
-                
-                const headPart = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), new THREE.MeshStandardMaterial({ color: 0xccaa99 }));
-                headPart.position.set(0, 0.85, 0);
-                this.group.add(headPart);
-                this.parts.push({ mesh: headPart, mass: 1.2, offset: new THREE.Vector3(0, 0.85, 0) });
-                
-                const torsoPart = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
-                torsoPart.position.set(0, 0.3, 0);
-                this.group.add(torsoPart);
-                this.parts.push({ mesh: torsoPart, mass: 2.0, offset: new THREE.Vector3(0, 0.3, 0) });
-                
-                const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
-                leftArm.position.set(-0.55, 0.65, 0);
-                this.group.add(leftArm);
-                this.parts.push({ mesh: leftArm, mass: 0.7, offset: new THREE.Vector3(-0.55, 0.65, 0) });
-                
-                const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
-                rightArm.position.set(0.55, 0.65, 0);
-                this.group.add(rightArm);
-                this.parts.push({ mesh: rightArm, mass: 0.7, offset: new THREE.Vector3(0.55, 0.65, 0) });
-                
-                const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.65, 6), new THREE.MeshStandardMaterial({ color: 0x886666 }));
-                leftLeg.position.set(-0.3, -0.15, 0);
-                this.group.add(leftLeg);
-                this.parts.push({ mesh: leftLeg, mass: 1.0, offset: new THREE.Vector3(-0.3, -0.15, 0) });
-                
-                const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.65, 6), new THREE.MeshStandardMaterial({ color: 0x886666 }));
-                rightLeg.position.set(0.3, -0.15, 0);
-                this.group.add(rightLeg);
-                this.parts.push({ mesh: rightLeg, mass: 1.0, offset: new THREE.Vector3(0.3, -0.15, 0) });
-                
-                this.group.position.copy(position);
-                scene.add(this.group);
-                
-                const dirNorm = hitDirection.clone().normalize();
-                for (let i = 0; i < this.parts.length; i++) {
-                    const randomAngle = (Math.random() - 0.5) * 1.5;
-                    let vel = dirNorm.clone().multiplyScalar(hitForce * (0.6 + Math.random() * 0.8));
-                    vel.y += 4 + Math.random() * 4;
-                    vel.x += randomAngle * 2;
-                    vel.z += randomAngle * 2;
-                    this.velocities.push(vel);
-                }
-                
-                this.lifeTime = 0;
-                this.maxLife = 3.0;
-            }
-            
-            update(dt) {
-                this.lifeTime += dt;
-                if (this.lifeTime >= this.maxLife) {
-                    scene.remove(this.group);
-                    return false;
-                }
-                
-                for (let i = 0; i < this.parts.length; i++) {
-                    const part = this.parts[i];
-                    this.velocities[i].y -= 12 * dt;
-                    const newPos = part.offset.clone().add(this.velocities[i].clone().multiplyScalar(dt));
-                    part.mesh.position.copy(newPos);
-                    part.mesh.rotation.x += this.velocities[i].z * dt * 3;
-                    part.mesh.rotation.z += this.velocities[i].x * dt * 3;
-                    part.mesh.rotation.y += this.velocities[i].y * dt * 2;
-                }
-                return true;
-            }
-        }
-        
-        let ragdolls = [];
-        
-        // --- УБИЙСТВО ПЕШЕХОДОВ И РОЗЫСК ---
-        function killPedestrian(pedestrian, reason = 'car', hitDirection = null, force = 12) {
-            const pos = pedestrian.getPosition();
-            scene.remove(pedestrian.group);
-            pedestrians = pedestrians.filter(p => p !== pedestrian);
-            
-            if (!hitDirection) {
-                hitDirection = new THREE.Vector3((Math.random() - 0.5), 0.5, (Math.random() - 0.5)).normalize();
-            }
-            
-            const ragdoll = new Ragdoll(pos, hitDirection, force);
-            ragdolls.push(ragdoll);
-            
-            killsCount++;
-            document.getElementById('killsCount').innerText = killsCount;
-            money += 50;
-            moneySpan.innerText = money;
-            
-            // ОБНОВЛЕНИЕ УРОВНЯ РОЗЫСКА
-            let newWanted = Math.floor(killsCount / 2);
-            newWanted = Math.min(5, newWanted);
-            if (newWanted > wantedLevel) {
-                wantedLevel = newWanted;
-                document.getElementById('wantedLevel').innerText = wantedLevel;
-                
-                if (wantedLevel >= 1 && policeCars.length === 0) {
-                    addPoliceCar();
-                    msgDiv.textContent = '🚨 ПОЛИЦИЯ ЗАПУЩЕНА! Уровень ' + wantedLevel + ' ⭐';
-                    document.getElementById('siren').style.display = 'block';
-                } else if (wantedLevel >= 2 && policeCars.length < 2) {
-                    addPoliceCar();
-                } else if (wantedLevel >= 3 && policeCars.length < 3) {
-                    addPoliceCar();
-                } else if (wantedLevel >= 4 && policeCars.length < 5) {
-                    addPoliceCar();
-                    addPoliceCar();
-                } else if (wantedLevel >= 5 && policeCars.length < 7) {
-                    addPoliceCar();
-                    addPoliceCar();
-                }
-                msgDiv.style.opacity = '1';
-                msgDiv.textContent = `⚠️ УРОВЕНЬ РОЗЫСКА ${wantedLevel} ⭐ ⚠️`;
-                setTimeout(() => msgDiv.style.opacity = '0', 2000);
-            }
-            
-            const overlay = document.getElementById('bloodOverlay');
-            overlay.style.opacity = '0.45';
-            setTimeout(() => { overlay.style.opacity = '0'; }, 150);
-            
-            msgDiv.style.opacity = '1';
-            msgDiv.textContent = reason === 'car' ? `💀 СБИТ +$50 (Уровень ${wantedLevel}⭐)` : `👊 УБИТ +$50`;
-            setTimeout(() => msgDiv.style.opacity = '0', 1000);
-            
-            // Респавн нового пешехода
-            setTimeout(() => {
-                let newX = (Math.random() - 0.5) * 170;
-                let newZ = (Math.random() - 0.5) * 160;
-                pedestrians.push(spawnPedestrian(newX, newZ));
-            }, 800);
-        }
-        
-        // --- АРЕСТ ПОЛИЦИЕЙ (КАСАНИЕ) ---
-        function checkPoliceArrest() {
-            const playerPos = inCar && currentCar ? currentCar.group.position : playerGroup.position;
-            for (let i = 0; i < policeCars.length; i++) {
-                const police = policeCars[i];
-                const dist = playerPos.distanceTo(police.group.position);
-                if (dist < 2.5 && wantedLevel > 0) {
-                    gameActive = false;
-                    msgDiv.style.opacity = '1';
-                    msgDiv.textContent = '👮‍♂️ ПОЛИЦИЯ АРЕСТОВАЛА ВАС! Нажмите R 👮‍♂️';
-                    msgDiv.style.background = 'rgba(0,0,0,0.95)';
-                    msgDiv.style.whiteSpace = 'normal';
-                    msgDiv.style.textAlign = 'center';
-                    document.getElementById('siren').style.display = 'none';
-                    return true;
-                }
-            }
-            return false;
-        }
-        
-        // --- ИГРОВЫЕ ПАРАМЕТРЫ---
-        let money = 0;
+        let money = 500;
         let inCar = false;
         let currentCar = null;
         let carSpeed = 0;
@@ -590,58 +595,205 @@
         
         const moneySpan = document.getElementById('moneyValue');
         const msgDiv = document.getElementById('message');
-        
         const keyState = { w: false, s: false, a: false, d: false };
-        let yaw = -0.5;
-        let pitch = 0.2;
+        let mouseX = 0, mouseY = 0;
         
+        class GenericCar {
+            constructor(x, z, color, isPolice = false) {
+                this.group = new THREE.Group();
+                this.isPolice = isPolice;
+                this.group.castShadow = true;
+                const bodyCar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 3.2), new THREE.MeshStandardMaterial({ color: color, metalness: 0.7, roughness: 0.2 }));
+                bodyCar.position.y = 0.2;
+                bodyCar.castShadow = true;
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 1.9), new THREE.MeshStandardMaterial({ color: isPolice ? 0x0011aa : 0x333333, metalness: 0.5 }));
+                roof.position.y = 0.65;
+                roof.castShadow = true;
+                this.group.add(bodyCar);
+                this.group.add(roof);
+                if (isPolice) {
+                    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.5), new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.5 }));
+                    lightBar.position.y = 0.9;
+                    this.group.add(lightBar);
+                    this.lightBar = lightBar;
+                }
+                this.group.position.set(x, 0.05, z);
+                scene.add(this.group);
+                this.speed = 0;
+                this.angle = 0;
+            }
+            update(dt, playerPos) {
+                if (this.isPolice && playerPos) {
+                    const toPlayer = new THREE.Vector3().subVectors(playerPos, this.group.position);
+                    const targetAngle = Math.atan2(toPlayer.x, toPlayer.z);
+                    let diff = targetAngle - this.angle;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    this.angle += diff * dt * 3;
+                    const dist = toPlayer.length();
+                    let targetSpeed = 14;
+                    if (dist < 6) targetSpeed = 7;
+                    if (dist > 18) targetSpeed = 20;
+                    this.speed += (targetSpeed - this.speed) * dt * 2.5;
+                    this.speed = Math.min(Math.max(this.speed, 0), 25);
+                    if (this.lightBar) this.lightBar.material.emissiveIntensity = Math.sin(Date.now() * 0.02) > 0 ? 1.0 : 0.3;
+                }
+                if (Math.abs(this.speed) > 0.01) {
+                    const forward = new THREE.Vector3(0, 0, this.speed * dt).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(Math.sin(this.angle), 0, Math.cos(this.angle))));
+                    this.group.position.add(forward);
+                    this.group.rotation.y = this.angle;
+                    this.group.position.x = Math.min(Math.max(this.group.position.x, -115), 115);
+                    this.group.position.z = Math.min(Math.max(this.group.position.z, -110), 110);
+                }
+            }
+        }
+        
+        const carColors = [0xcc3333, 0x33cc33, 0x3399ff, 0xffcc33, 0xdd66ff, 0xff44aa];
+        for (let i = 0; i < 35; i++) {
+            let x = (Math.random() - 0.5) * 200;
+            let z = (Math.random() - 0.5) * 180;
+            cars.push(new GenericCar(x, z, carColors[Math.floor(Math.random() * carColors.length)], false));
+        }
+        
+        function addPoliceCar() {
+            if (policeCars.length >= 8) return;
+            let x = camera.position.x + (Math.random() - 0.5) * 30;
+            let z = camera.position.z + (Math.random() - 0.5) * 30;
+            x = Math.min(Math.max(x, -110), 110);
+            z = Math.min(Math.max(z, -105), 105);
+            const police = new GenericCar(x, z, 0x2266ff, true);
+            policeCars.push(police);
+            cars.push(police);
+        }
+        
+        let pedestrians = [];
+        function spawnPedestrian(x, z) {
+            const ped = new THREE.Group();
+            ped.castShadow = true;
+            const pBody = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 20), new THREE.MeshStandardMaterial({ color: 0xaa8866, roughness: 0.3 }));
+            pBody.position.y = 0.3;
+            pBody.castShadow = true;
+            ped.add(pBody);
+            const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 20), new THREE.MeshStandardMaterial({ color: 0xccaa99 }));
+            pHead.position.y = 0.85;
+            pHead.castShadow = true;
+            ped.add(pHead);
+            ped.position.set(x, 0, z);
+            scene.add(ped);
+            return { group: ped, runTarget: null, speed: 0 };
+        }
+        for (let i = 0; i < 55; i++) {
+            let x = (Math.random() - 0.5) * 200;
+            let z = (Math.random() - 0.5) * 190;
+            pedestrians.push(spawnPedestrian(x, z));
+        }
+        
+        function killPedestrian(ped, reason = 'car') {
+            scene.remove(ped.group);
+            pedestrians = pedestrians.filter(p => p !== ped);
+            killsCount++;
+            document.getElementById('killsCount').innerText = killsCount;
+            let reward = reason === 'gun' ? 80 : 50;
+            money += reward;
+            moneySpan.innerText = money;
+            
+            let newWanted = Math.floor(killsCount / 2);
+            newWanted = Math.min(5, newWanted);
+            if (newWanted > wantedLevel) {
+                wantedLevel = newWanted;
+                document.getElementById('wantedLevel').innerText = wantedLevel;
+                if (wantedLevel >= 1 && policeCars.length === 0) addPoliceCar();
+                if (wantedLevel >= 2 && policeCars.length < 2) addPoliceCar();
+                if (wantedLevel >= 3 && policeCars.length < 3) addPoliceCar();
+                if (wantedLevel >= 4 && policeCars.length < 5) { addPoliceCar(); addPoliceCar(); }
+                document.getElementById('siren').style.display = wantedLevel >= 1 ? 'block' : 'none';
+                msgDiv.textContent = `⚠️ УРОВЕНЬ ${wantedLevel} ⭐ ⚠️`;
+                msgDiv.style.opacity = '1';
+                setTimeout(() => msgDiv.style.opacity = '0', 1500);
+            }
+            document.getElementById('bloodOverlay').style.opacity = '0.45';
+            setTimeout(() => document.getElementById('bloodOverlay').style.opacity = '0', 150);
+            msgDiv.textContent = reason === 'gun' ? `🔫 ЗАСТРЕЛЕН +$${reward}` : (reason === 'car' ? `💀 СБИТ +$${reward}` : `👊 УБИТ +$${reward}`);
+            msgDiv.style.opacity = '1';
+            setTimeout(() => msgDiv.style.opacity = '0', 800);
+            setTimeout(() => {
+                let newX = (Math.random() - 0.5) * 200;
+                let newZ = (Math.random() - 0.5) * 190;
+                pedestrians.push(spawnPedestrian(newX, newZ));
+            }, 800);
+        }
+        
+        function checkPoliceArrest() {
+            const playerPos = camera.position;
+            for (let police of policeCars) {
+                if (playerPos.distanceTo(police.group.position) < 2.5 && wantedLevel > 0) {
+                    gameActive = false;
+                    msgDiv.textContent = '👮‍♂️ АРЕСТОВАН! Нажмите R 👮‍♂️';
+                    msgDiv.style.opacity = '1';
+                    document.getElementById('siren').style.display = 'none';
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        // --- УПРАВЛЕНИЕ ---
         document.addEventListener('mousemove', (e) => {
-            if (document.pointerLockElement === renderer.domElement && gameActive) {
-                yaw -= e.movementX * 0.0028;
-                pitch -= e.movementY * 0.0028;
-                pitch = Math.min(Math.max(pitch, -0.6), 0.8);
+            if (document.pointerLockElement === renderer.domElement && gameActive && !shopOpen) {
+                mouseX += e.movementX * 0.0025;
+                mouseY += e.movementY * 0.0025;
+                mouseY = Math.min(Math.max(mouseY, -Math.PI / 2 + 0.1), Math.PI / 2 - 0.1);
             }
         });
         
         renderer.domElement.addEventListener('click', () => {
-            if (gameActive) renderer.domElement.requestPointerLock();
+            if (gameActive && !shopOpen) renderer.domElement.requestPointerLock();
         });
         
         window.addEventListener('keydown', (e) => {
             if (!gameActive) return;
+            if (shopOpen && e.code !== 'KeyE' && e.code !== 'Digit1' && e.code !== 'Digit2' && e.code !== 'Digit3') {
+                if (e.code === 'Escape') closeShop();
+                return;
+            }
             switch(e.code) {
                 case 'KeyW': keyState.w = true; break;
                 case 'KeyS': keyState.s = true; break;
                 case 'KeyA': keyState.a = true; break;
                 case 'KeyD': keyState.d = true; break;
+                case 'KeyE': if (!shopOpen && !inCar) openShop(); else if (shopOpen) closeShop(); break;
+                case 'Digit1': currentWeapon = 'pistol'; updateWeaponUI(); msgDiv.textContent = '🔫 ПИСТОЛЕТ'; msgDiv.style.opacity = '1'; setTimeout(() => msgDiv.style.opacity = '0', 800); break;
+                case 'Digit2': if (hasShotgun) { currentWeapon = 'shotgun'; updateWeaponUI(); msgDiv.textContent = '🔫 ДРОБОВИК'; msgDiv.style.opacity = '1'; setTimeout(() => msgDiv.style.opacity = '0', 800); } break;
+                case 'Digit3': if (hasRifle) { currentWeapon = 'rifle'; updateWeaponUI(); msgDiv.textContent = '🔫 АВТОМАТ'; msgDiv.style.opacity = '1'; setTimeout(() => msgDiv.style.opacity = '0', 800); } break;
                 case 'KeyF':
-                    if (!inCar) {
+                    if (!inCar && !shopOpen) {
                         let closest = null;
-                        let minDist = 3.5;
+                        let minDist = 4;
                         cars.forEach(car => {
-                            const dist = playerGroup.position.distanceTo(car.group.position);
-                            if (dist < minDist && !car.isPolice) {
-                                minDist = dist;
+                            if (!car.isPolice && camera.position.distanceTo(car.group.position) < minDist) {
+                                minDist = camera.position.distanceTo(car.group.position);
                                 closest = car;
                             }
                         });
                         if (closest) {
                             inCar = true;
                             currentCar = closest;
-                            playerGroup.visible = false;
+                            playerModel.visible = false;
+                            msgDiv.textContent = '🚗 В машине!';
                             msgDiv.style.opacity = '1';
-                            msgDiv.textContent = '🚗 В машине! Уходите от полиции!';
-                            setTimeout(() => msgDiv.style.opacity = '0', 2000);
+                            setTimeout(() => msgDiv.style.opacity = '0', 1500);
                         }
-                    } else {
+                    } else if (inCar) {
                         inCar = false;
-                        playerGroup.position.copy(currentCar.group.position);
-                        playerGroup.visible = true;
+                        camera.position.copy(currentCar.group.position);
+                        camera.position.y = 1.6;
+                        playerModel.position.copy(camera.position);
+                        playerModel.visible = true;
                         currentCar = null;
                         carSpeed = 0;
+                        msgDiv.textContent = '🚶 Вышли';
                         msgDiv.style.opacity = '1';
-                        msgDiv.textContent = '🚶 Вы вышли';
-                        setTimeout(() => msgDiv.style.opacity = '0', 1500);
+                        setTimeout(() => msgDiv.style.opacity = '0', 1000);
                     }
                     break;
                 case 'KeyR': location.reload(); break;
@@ -657,111 +809,121 @@
             }
         });
         
-        // Атака пешком
         window.addEventListener('mousedown', (e) => {
-            if (e.button === 0 && gameActive && !inCar) {
-                const forward = new THREE.Vector3(0,0,1).applyQuaternion(playerGroup.quaternion);
-                const pos = playerGroup.position;
-                for (let i = 0; i < pedestrians.length; i++) {
-                    const ped = pedestrians[i];
-                    const toP = ped.getPosition().clone().sub(pos);
-                    if (toP.length() < 2.4 && forward.dot(toP.clone().normalize()) > 0.4) {
-                        const hitDir = toP.clone().normalize();
-                        killPedestrian(ped, 'punch', hitDir, 8);
-                        break;
-                    }
-                }
+            if (e.button === 0 && gameActive && !inCar && !shopOpen && document.pointerLockElement === renderer.domElement) {
+                shootRay();
             }
         });
         
-        // Проверка сбивания машиной
         function checkCarHits() {
-            if (!gameActive) return;
-            if (inCar && currentCar) {
-                const carPos = currentCar.group.position;
-                const carForward = new THREE.Vector3(Math.sin(currentCar.angle), 0, Math.cos(currentCar.angle));
-                for (let i = 0; i < pedestrians.length; i++) {
-                    const ped = pedestrians[i];
-                    const pedPos = ped.getPosition();
-                    const toPed = pedPos.clone().sub(carPos);
-                    const dist = toPed.length();
-                    if (dist < 2.2) {
-                        const dot = carForward.dot(toPed.clone().normalize());
-                        if (dot > 0.2 || dist < 1.3) {
-                            const hitForce = Math.min(18, Math.abs(currentCar.speed) * 1.5 + 5);
-                            const hitDir = carForward.clone();
-                            killPedestrian(ped, 'car', hitDir, hitForce);
-                            i--;
-                        }
-                    }
+            if (!gameActive || !inCar || !currentCar) return;
+            const carPos = currentCar.group.position;
+            for (let i = 0; i < pedestrians.length; i++) {
+                if (carPos.distanceTo(pedestrians[i].group.position) < 2.0) {
+                    killPedestrian(pedestrians[i], 'car');
+                    i--;
                 }
             }
         }
         
         let pickups = [];
-        for (let i=0; i<80; i++) {
-            const coin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12,12), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0x442200 }));
-            coin.position.set((Math.random()-0.5)*170, 0.15, (Math.random()-0.5)*160);
+        for (let i = 0; i < 80; i++) {
+            const coin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0x442200, emissiveIntensity: 0.3 }));
+            coin.position.set((Math.random() - 0.5) * 200, 0.15, (Math.random() - 0.5) * 190);
+            coin.castShadow = true;
             scene.add(coin);
             pickups.push(coin);
         }
         
         function updateMovement(dt) {
-            if (!gameActive) return;
+            if (!gameActive || shopOpen) return;
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = mouseX;
+            camera.rotation.x = mouseY;
+            
             if (!inCar) {
-                const move = new THREE.Vector3(0,0,0);
-                if (keyState.w) move.z = 1;
-                if (keyState.s) move.z = -1;
-                if (keyState.d) move.x = 1;
-                if (keyState.a) move.x = -1;
-                move.normalize();
-                move.applyQuaternion(playerGroup.quaternion);
-                playerGroup.position.x += move.x * 7.2 * dt;
-                playerGroup.position.z += move.z * 7.2 * dt;
-                playerGroup.position.x = Math.min(Math.max(playerGroup.position.x, -92), 92);
-                playerGroup.position.z = Math.min(Math.max(playerGroup.position.z, -85), 85);
-                if (move.x !== 0 || move.z !== 0) {
-                    const angle = Math.atan2(move.x, move.z);
-                    playerGroup.rotation.y = angle;
-                } else {
-                    playerGroup.rotation.y = yaw;
-                }
-                const targetPos = playerGroup.position.clone();
-                const offset = new THREE.Vector3(-Math.sin(yaw)*5.2, 2.6 + pitch*1.2, -Math.cos(yaw)*5.2);
-                camera.position.lerp(targetPos.clone().add(offset), 0.12);
-                camera.lookAt(targetPos);
-            } else {
-                if (currentCar) {
-                    let acc = 0;
-                    if (keyState.w) acc = 14;
-                    if (keyState.s) acc = -9;
-                    carSpeed += acc * dt;
-                    carSpeed *= 0.97;
-                    carSpeed = Math.min(Math.max(carSpeed, -16), 28);
-                    let steer = 0;
-                    if (keyState.a) steer = 2.0;
-                    if (keyState.d) steer = -2.0;
-                    currentCar.angle += steer * dt * (Math.abs(carSpeed)/13 + 0.4);
-                    currentCar.speed = carSpeed;
-                    currentCar.update(dt, playerGroup.position);
-                    const carPos = currentCar.group.position;
-                    const carAngle = currentCar.angle;
-                    const off = new THREE.Vector3(-Math.sin(carAngle)*6, 2.8, -Math.cos(carAngle)*6);
-                    camera.position.lerp(carPos.clone().add(off), 0.12);
-                    camera.lookAt(carPos);
-                }
+                const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                forward.y = 0;
+                right.y = 0;
+                forward.normalize();
+                right.normalize();
+                let move = new THREE.Vector3(0, 0, 0);
+                if (keyState.w) move.add(forward);
+                if (keyState.s) move.sub(forward);
+                if (keyState.d) move.add(right);
+                if (keyState.a) move.sub(right);
+                move.multiplyScalar(8 * dt);
+                let newPos = camera.position.clone().add(move);
+                newPos.x = Math.min(Math.max(newPos.x, -115), 115);
+                newPos.z = Math.min(Math.max(newPos.z, -110), 110);
+                camera.position.copy(newPos);
+                playerModel.position.copy(camera.position);
+                playerModel.position.y = -0.5;
+                playerModel.rotation.y = mouseX;
+            } else if (currentCar) {
+                let acc = 0;
+                if (keyState.w) acc = 18;
+                if (keyState.s) acc = -12;
+                carSpeed += acc * dt;
+                carSpeed *= 0.98;
+                carSpeed = Math.min(Math.max(carSpeed, -16), 28);
+                let steer = 0;
+                if (keyState.a) steer = 2.5;
+                if (keyState.d) steer = -2.5;
+                currentCar.angle += steer * dt * (Math.abs(carSpeed) / 13 + 0.4);
+                currentCar.speed = carSpeed;
+                currentCar.update(dt, camera.position);
+                const carPos = currentCar.group.position;
+                const carAngle = currentCar.angle;
+                const offset = new THREE.Vector3(-Math.sin(carAngle) * 6, 2.5, -Math.cos(carAngle) * 6);
+                camera.position.lerp(carPos.clone().add(offset), 0.12);
+                camera.lookAt(carPos);
+                camera.rotation.order = 'YXZ';
             }
         }
         
         function updatePickups() {
-            const pos = inCar && currentCar ? currentCar.group.position : playerGroup.position;
-            for (let i=0; i<pickups.length; i++) {
-                if (pos.distanceTo(pickups[i].position) < 1.3) {
+            const pos = inCar && currentCar ? currentCar.group.position : camera.position;
+            for (let i = 0; i < pickups.length; i++) {
+                if (pos.distanceTo(pickups[i].position) < 1.2) {
                     scene.remove(pickups[i]);
-                    pickups.splice(i,1);
+                    pickups.splice(i, 1);
                     money += 40;
                     moneySpan.innerText = money;
                     i--;
+                }
+            }
+        }
+        
+        function updatePedestrians(dt) {
+            const playerPos = inCar && currentCar ? currentCar.group.position : camera.position;
+            for (let ped of pedestrians) {
+                const dist = ped.group.position.distanceTo(playerPos);
+                if (dist < 14 && wantedLevel > 0) {
+                    if (!ped.runTarget || Math.random() < 0.02) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const rad = 15 + Math.random() * 20;
+                        ped.runTarget = new THREE.Vector3(ped.group.position.x + Math.cos(angle) * rad, 0, ped.group.position.z + Math.sin(angle) * rad);
+                        ped.runTarget.x = Math.min(Math.max(ped.runTarget.x, -110), 110);
+                        ped.runTarget.z = Math.min(Math.max(ped.runTarget.z, -105), 105);
+                    }
+                    if (ped.runTarget) {
+                        const toTarget = new THREE.Vector3().subVectors(ped.runTarget, ped.group.position);
+                        const targetAngle = Math.atan2(toTarget.x, toTarget.z);
+                        let diff = targetAngle - ped.group.rotation.y;
+                        while (diff > Math.PI) diff -= Math.PI * 2;
+                        while (diff < -Math.PI) diff += Math.PI * 2;
+                        ped.group.rotation.y += diff * dt * 6;
+                        ped.speed += (6 - ped.speed) * dt * 3;
+                        const forward = new THREE.Vector3(0, 0, ped.speed * dt).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), new THREE.Vector3(Math.sin(ped.group.rotation.y), 0, Math.cos(ped.group.rotation.y))));
+                        ped.group.position.add(forward);
+                        ped.group.position.x = Math.min(Math.max(ped.group.position.x, -110), 110);
+                        ped.group.position.z = Math.min(Math.max(ped.group.position.z, -105), 105);
+                        if (toTarget.length() < 2) ped.runTarget = null;
+                    }
+                } else {
+                    ped.speed *= 0.96;
                 }
             }
         }
@@ -772,54 +934,31 @@
             const now = performance.now();
             let dt = Math.min(0.033, (now - lastTime) / 1000);
             lastTime = now;
-            
-            if (gameActive) {
+            if (gameActive && !shopOpen) {
                 updateMovement(dt);
                 updatePickups();
                 checkCarHits();
-                
-                // Обновляем пешеходов (убегание)
-                const playerPos = inCar && currentCar ? currentCar.group.position : playerGroup.position;
-                for (let ped of pedestrians) {
-                    ped.update(dt, playerPos);
-                }
-                
-                // Обновляем все машины
-                for (let car of cars) {
-                    car.update(dt, playerPos);
-                }
-                
-                // Проверка ареста (полиция касается игрока)
-                const arrested = checkPoliceArrest();
-                if (arrested) gameActive = false;
-                
-                for (let i = 0; i < ragdolls.length; i++) {
-                    const alive = ragdolls[i].update(dt);
-                    if (!alive) {
-                        ragdolls.splice(i, 1);
-                        i--;
-                    }
-                }
-                
-                const tm = Date.now() * 0.01;
-                leftEar.rotation.z = Math.sin(tm) * 0.12;
-                rightEar.rotation.z = -Math.sin(tm) * 0.12;
+                updatePedestrians(dt);
+                for (let car of cars) car.update(dt, camera.position);
+                checkPoliceArrest();
             }
-            renderer.render(scene, camera);
+            effectComposer.render();
             requestAnimationFrame(animate);
         }
         
-        playerGroup.position.set(0, 0.2, 0);
-        lastTime = performance.now();
+        camera.position.set(0, 1.6, 5);
+        playerModel.position.set(0, -0.5, 5);
+        moneySpan.innerText = money;
+        updateWeaponUI();
         animate();
         
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+            effectComposer.setSize(window.innerWidth, window.innerHeight);
         });
         
-        console.log('🚔 ПЕШЕХОДЫ УБЕГАЮТ! ПОЛИЦИЯ АРЕСТОВЫВАЕТ ПРИ КАСАНИИ! 🚔');
+        console.log('🔫 ИГРА ЗАПУЩЕНА! МАГАЗИН ОРУЖИЯ ПО E, СМЕНА ОРУЖИЯ 1-2-3!');
     </script>
 </body>
 </html>
